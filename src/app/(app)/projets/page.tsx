@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { CalendarClock, Columns3, FolderKanban, LayoutList, Plus, Search, TriangleAlert, Wallet, CircleCheck } from "lucide-react";
-import { db } from "@/db";
+import { asc, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { Modal } from "@/components/Modal";
+import { ProjectWizard } from "./ProjectWizard";
+import { createProject } from "./actions";
 import { requirePerm, can, canFinance } from "@/lib/auth";
 import { PROJECT_STATUS, PROJECT_TYPES, fdj, today, addDays } from "@/lib/format";
 import { PageHeader, ProjectBadge, Empty, Stat, Avatar } from "@/components/ui";
 import { AutoFilter, FilterPending } from "./AutoFilter";
 import { CLOSED, Due, PriorityFlag, TaskProgress, isLate } from "./bits";
 
-type SP = { q?: string; type?: string; status?: string; nature?: string; late?: string; vue?: string; tri?: string };
+type SP = { q?: string; type?: string; status?: string; nature?: string; late?: string; vue?: string; tri?: string; nouveau?: string; client?: string; e?: string };
 
 type Row = {
   id: number; title: string; type: string; nature: string; status: string; priority: string;
@@ -84,13 +88,24 @@ export default async function ProjectsPage({ searchParams }: { searchParams: SP 
     const s = sp.toString();
     return s ? `/projets?${s}` : "/projets";
   };
+  const here = link({});
+  const withNew = `${here}${here.includes("?") ? "&" : "?"}nouveau=1`;
+
+  // Fenêtre « Nouveau projet » : données chargées seulement quand elle est ouverte.
+  const wizard = write && searchParams.nouveau ? {
+    clients: await db.select({ id: schema.clients.id, name: schema.clients.name }).from(schema.clients).orderBy(asc(schema.clients.name)),
+    eventTypes: await db.select().from(schema.eventTypes).orderBy(asc(schema.eventTypes.position)),
+    categories: await db.select({ id: schema.projectCategories.id, name: schema.projectCategories.name }).from(schema.projectCategories).orderBy(asc(schema.projectCategories.position)),
+    people: await db.select({ id: schema.users.id, name: schema.users.name, jobTitle: schema.users.jobTitle, color: schema.users.color })
+      .from(schema.users).where(eq(schema.users.active, true)).orderBy(asc(schema.users.name)),
+  } : null;
 
   return (
     <>
       <PageHeader
         title="Projets"
         subtitle={`${visible.length} projet${visible.length > 1 ? "s" : ""}${user.role === "admin" ? "" : " dont vous faites partie"}`}
-        actions={write && <Link href={type ? `/projets/nouveau?type=${type}` : "/projets/nouveau"} className="btn-primary"><Plus size={16} aria-hidden /> Nouveau projet</Link>}
+        actions={write && <Link href={withNew} scroll={false} className="btn-primary"><Plus size={16} aria-hidden /> Nouveau projet</Link>}
       />
 
       {visible.length === 0 ? (
@@ -99,7 +114,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: SP 
             {user.role === "admin"
               ? "Créez un projet pour suivre ses tâches, son équipe, ses devis et ses factures au même endroit."
               : "Les projets apparaissent ici dès qu'un responsable vous y ajoute."}
-            {write && <div className="mt-5"><Link href="/projets/nouveau" className="btn-primary"><Plus size={16} aria-hidden /> Créer un projet</Link></div>}
+            {write && <div className="mt-5"><Link href={withNew} scroll={false} className="btn-primary"><Plus size={16} aria-hidden /> Créer un projet</Link></div>}
           </Empty>
         </div>
       ) : (
@@ -243,6 +258,27 @@ export default async function ProjectsPage({ searchParams }: { searchParams: SP 
             </div>
           )}
         </>
+      )}
+      {wizard && (
+        <Modal closeHref={here} labelledBy="project-modal-title" width="max-w-2xl">
+          <ProjectWizard
+            action={createProject}
+            closeHref={here}
+            clients={wizard.clients}
+            eventTypes={wizard.eventTypes}
+            categories={wizard.categories}
+            people={wizard.people}
+            me={user.id}
+            isAdmin={user.role === "admin"}
+            canCreateClient={can(user, "clients", "write")}
+            error={searchParams.e === "client" ? "Choisissez le client du projet." : searchParams.e === "titre" ? "Donnez un nom au projet." : undefined}
+            initial={{
+              clientId: Number(searchParams.client) || null,
+              type: type && type !== "autonome" ? type : "mariage",
+              nature: type === "autonome" || searchParams.nature === "interne" ? "interne" : "client",
+            }}
+          />
+        </Modal>
       )}
     </>
   );

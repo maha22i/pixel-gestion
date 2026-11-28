@@ -1,15 +1,8 @@
-import { requirePerm } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
-import { ClientForm } from "../ClientForm";
-import { createClient } from "../actions";
+import { redirect } from "next/navigation";
 
-export default async function NewClient({ searchParams }: { searchParams: { back?: string } }) {
-  await requirePerm("clients", "write");
-  const back = searchParams.back && searchParams.back.startsWith("/") ? searchParams.back : undefined;
-  return (
-    <>
-      <PageHeader title="Nouveau client" back={{ href: back ?? "/clients", label: back ? "Retour" : "Clients" }} />
-      <div className="max-w-3xl"><ClientForm action={createClient} back={back} /></div>
-    </>
-  );
+/** Ancienne adresse : le client se crée désormais dans une fenêtre sur la liste des clients. */
+export default function NewClient({ searchParams }: { searchParams: { back?: string } }) {
+  const q = new URLSearchParams({ nouveau: "1" });
+  if (searchParams.back && searchParams.back.startsWith("/") && !searchParams.back.startsWith("//")) q.set("back", searchParams.back);
+  redirect(`/clients?${q}`);
 }

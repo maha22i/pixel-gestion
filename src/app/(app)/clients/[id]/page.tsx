@@ -40,7 +40,7 @@ export default async function ClientPage({ params, searchParams }: { params: { i
           {can(user, "contrats", "write") && <Link href={`/contrats/nouveau?client=${id}`} className="btn-ghost">+ Contrat</Link>}
         </>}
       />
-      <Flash message={searchParams.ok ? "Client mis à jour." : ""} clear={["ok"]} />
+      <Flash message={searchParams.ok === "cree" ? "Client créé. Vous pouvez maintenant lui ouvrir un projet, un devis ou un contrat." : searchParams.ok ? "Client mis à jour." : ""} clear={["ok"]} />
       <Flash tone="error" message={searchParams.e === "lie" ? "Impossible de supprimer : ce client a des devis ou factures." : ""} clear={["e"]} />
 
       <div className="grid sm:grid-cols-3 gap-4 mb-6">

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { asc, eq, sql } from "drizzle-orm";
-import { FileCheck2, FolderKanban, Paperclip, Pencil, Plus, Receipt, Trash2, Wallet } from "lucide-react";
+import { FileCheck2, FolderKanban, Paperclip, Pencil, Plus, Receipt, Search, Trash2, Wallet } from "lucide-react";
+import { AutoFilter, FilterPending } from "../projets/AutoFilter";
 import { db, schema } from "@/db";
 import { requirePerm, can } from "@/lib/auth";
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS, dateFr, fdj, today } from "@/lib/format";
@@ -65,7 +66,7 @@ async function removeExpense(id: number, month: string, cat: string) {
 
 const OK: Record<string, string> = { ajout: "Dépense ajoutée.", maj: "Dépense modifiée.", suppr: "Dépense supprimée.", "1": "Dépense enregistrée." };
 
-type Search = { m?: string; cat?: string; edit?: string; projet?: string; nouveau?: string; ok?: string; e?: string };
+type Search = { m?: string; cat?: string; edit?: string; projet?: string; nouveau?: string; ok?: string; e?: string; q?: string };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Search }) {
   const user = await requirePerm("depenses");
@@ -80,7 +81,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Sea
     WHERE (${month} = 'tout' OR to_char(e.date, 'YYYY-MM') = ${month})
     ORDER BY e.date DESC, e.id DESC`);
   const periodRows = res.rows as any[];
-  const rows = cat ? periodRows.filter((r) => r.category === cat) : periodRows;
+  const q = (searchParams.q ?? "").trim().toLowerCase();
+  const rows = periodRows
+    .filter((r) => !cat || r.category === cat)
+    .filter((r) => !q || `${r.description} ${r.supplier ?? ""} ${r.project_title ?? ""}`.toLowerCase().includes(q));
   const sum = (list: any[]) => list.reduce((s, r) => s + Number(r.amount), 0);
   const total = sum(rows);
   const onProjects = rows.filter((r) => r.project_id);
@@ -209,11 +213,21 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Sea
         />
 
         <section className="card min-w-0 overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5 sm:px-6">
-            <h2 className="h-section">
-              {cat ? `${catLabel} · ` : ""}{monthLabel(month)}
-            </h2>
-            {n > 0 && <span className="text-sm text-navy-600/70">{n} ligne{n > 1 ? "s" : ""}</span>}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
+            <div>
+              <h2 className="h-section">{cat ? `${catLabel} · ` : ""}{monthLabel(month)}</h2>
+              {n > 0 && <span className="text-sm text-navy-600/70">{n} ligne{n > 1 ? "s" : ""}</span>}
+            </div>
+            <AutoFilter className="flex w-full items-center gap-2 sm:w-72">
+              <input type="hidden" name="m" value={month} />
+              {cat && <input type="hidden" name="cat" value={cat} />}
+              <label className="relative block w-full">
+                <span className="sr-only">Rechercher une dépense</span>
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-600/50" />
+                <input type="search" name="q" defaultValue={searchParams.q} placeholder="Description, fournisseur, projet…" className="input h-9 pl-9 text-[13px]" />
+              </label>
+              <FilterPending />
+            </AutoFilter>
           </div>
           {n === 0 ? (
             <Empty title={cat ? `Aucune dépense « ${catLabel} » ${inMonth(month)}` : `Aucune dépense ${inMonth(month)}`}>

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
 import { requireUser, can } from "@/lib/auth";
 import { roleLabel } from "@/lib/modules";
 import { getSettings } from "@/lib/settings";
@@ -36,6 +38,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (user.role === "admin" || ((await getSettings()).aiEnabled && can(user, "aicha"))) items.unshift({ group: "moi" as const, href: "/aicha", label: "Aicha (IA)", icon: "aicha" as const });
   // Ressources humaines : chacun gère ses congés ; admins et managers valident.
   items.splice(items.filter((i) => i.group === "moi").length, 0, { group: "moi" as const, href: "/mes-conges", label: "Mes congés", icon: "conges" as const });
+  // Liens & infos partagés par l'administrateur : visibles dès qu'il y en a (toujours pour l'admin).
+  const [res] = (await db.execute(sql`SELECT COUNT(*)::int AS n FROM user_resources WHERE user_id = ${user.id} OR user_id IS NULL`)).rows as { n: number }[];
+  if (user.role === "admin" || Number(res?.n) > 0) {
+    items.splice(items.filter((i) => i.group === "moi").length, 0, { group: "moi" as const, href: "/mes-liens", label: "Liens & infos", icon: "liens" as const });
+  }
   if (user.role === "admin" || can(user, "rh")) {
     const at = items.findIndex((i) => i.href === "/presences");
     items.splice(at >= 0 ? at + 1 : items.length, 0, { group: "pilotage" as const, href: "/rh", label: "Ressources humaines", icon: "rh" as const });

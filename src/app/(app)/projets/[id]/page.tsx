@@ -288,7 +288,7 @@ export default async function ProjectPage({ params, searchParams }: { params: { 
               )}
 
               {can(user, "materiel") && (
-                <SectionCard title="Matériel sorti" action={can(user, "materiel", "write") && <Link href="/materiel/sorties/nouveau" className="btn-ghost btn-sm">Nouveau bon</Link>}>
+                <SectionCard title="Matériel sorti" action={can(user, "materiel", "write") && <Link href={`/materiel/sorties?nouveau=1&projet_bon=${id}`} className="btn-ghost btn-sm">Nouveau bon</Link>}>
                   {slips.length === 0 ? <p className="text-sm text-navy-600/75">Aucun bon de sortie pour ce projet.</p> : (
                     <ul className="divide-y divide-navy-100/70">
                       {slips.map((s) => (

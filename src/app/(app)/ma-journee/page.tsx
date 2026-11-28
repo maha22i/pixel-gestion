@@ -7,6 +7,8 @@ import { taskScope } from "@/lib/tasks";
 import { createTask, setStatus } from "../taches/actions";
 import { ensureAttendanceAlerts } from "@/lib/attendance/alerts";
 import { djiboutiClock, formatDjiboutiTime } from "@/lib/attendance/time";
+import { ArrowRight, ExternalLink, Link2, Pin, StickyNote } from "lucide-react";
+import { domainOf, resourcesFor } from "@/lib/resources";
 
 export default async function MyDay() {
   const user = await requirePerm("taches");
@@ -43,6 +45,11 @@ export default async function MyDay() {
       ? `Arrivé à ${formatDjiboutiTime(arrival.punchedAt)}${departure ? ` · Parti à ${formatDjiboutiTime(departure.punchedAt)}` : ""}`
       : "Pas encore pointé aujourd'hui";
   }
+  // Liens & infos partagés : les épinglés, sinon les plus récents.
+  const res = await resourcesFor(user.id);
+  const allRes = [...res.mine, ...res.team];
+  const pinned = allRes.filter((r) => r.pinned);
+  const quick = (pinned.length ? pinned : allRes).slice(0, 6);
   const stats = [
     { label: "Aujourd'hui", value: todayRows.length, hint: "à faire" },
     { label: "En retard", value: late.length, hint: late.length ? "à rattraper" : "rien en retard" },
@@ -81,6 +88,29 @@ export default async function MyDay() {
           </div>
           <span className="btn-primary">Pointer</span>
         </Link>
+      )}
+
+      {quick.length > 0 && (
+        <section className="card card-pad">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="h-section flex items-center gap-1.5"><Link2 size={13} /> {pinned.length ? "Liens & infos épinglés" : "Liens & infos"}</p>
+            <Link href="/mes-liens" className="inline-flex items-center gap-1 text-sm font-semibold text-navy hover:underline">Tout voir{allRes.length > quick.length ? ` (${allRes.length})` : ""} <ArrowRight size={14} /></Link>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {quick.map((r) => r.kind === "lien" ? (
+              <a key={r.id} href={r.url ?? "#"} target="_blank" rel="noopener noreferrer" title={r.body ?? r.title}
+                className="inline-flex max-w-full items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900 transition hover:bg-sky-100">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-white text-xs font-bold uppercase text-sky-700">{domainOf(r.url).charAt(0) || "↗"}</span>
+                <span className="truncate">{r.title}</span><ExternalLink size={12} className="shrink-0 opacity-60" />
+              </a>
+            ) : (
+              <Link key={r.id} href="/mes-liens" title={r.body ?? ""}
+                className="inline-flex max-w-full items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 transition hover:bg-amber-100">
+                {r.pinned ? <Pin size={13} className="shrink-0" /> : <StickyNote size={13} className="shrink-0" />}<span className="truncate">{r.title}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -32,6 +32,20 @@ export const rolePermissions = pgTable("role_permissions", {
   level: text("level").notNull().default("none"),
 }, (t) => ({ pk: primaryKey({ columns: [t.role, t.module] }) }));
 
+/** Liens et informations affichés dans l'espace d'une personne (`userId` vide : toute l'équipe). */
+export const userResources = pgTable("user_resources", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().default("lien"), // lien | info
+  title: text("title").notNull(),
+  url: text("url"),
+  body: text("body"),
+  pinned: boolean("pinned").notNull().default(false),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ userIdx: index("user_resources_user_idx").on(t.userId) }));
+
 // ─── Paramètres société (une seule ligne, id = 1) ─────────────────────────
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),

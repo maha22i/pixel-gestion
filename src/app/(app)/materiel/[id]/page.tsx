@@ -95,7 +95,7 @@ export default async function EquipmentPage({ params, searchParams }: { params: 
         <section className="card card-pad space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="h-section">Où est-il ?</p>
-            {write && <Link className="btn-ghost btn-sm" href="/materiel/sorties/nouveau">Nouveau bon de sortie</Link>}
+            {write && <Link className="btn-ghost btn-sm" href={`/materiel/sorties?nouveau=1&materiel=${id}`}>Nouveau bon de sortie</Link>}
           </div>
           {openRows.length === 0 ? (
             <p className="text-sm text-navy-600/80">Aucune sortie ouverte — {available}/{item.quantity} disponible(s).</p>

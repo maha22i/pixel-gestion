@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { asc, sql } from "drizzle-orm";
-import { FolderTree, MapPin, Plus } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Boxes, FileSpreadsheet, FileText, Filter, FolderTree, LayoutList, MapPin, Plus, ShieldCheck, Wrench } from "lucide-react";
 import { db, schema } from "@/db";
 import { can, requirePerm } from "@/lib/auth";
 import { AVAILABILITY, CONDITIONS, seesPrices } from "@/lib/equipment";
@@ -56,6 +56,7 @@ export default async function MaterielPage({ searchParams }: { searchParams: Rec
     SELECT COUNT(DISTINCT equipment_id)::int AS n FROM equipment_events
     WHERE kind = 'sortie' AND return_date IS NULL AND expected_return IS NOT NULL AND expected_return < ${today()}::date`);
   const retard = Number((late.rows[0] as { n: number }).n);
+  const activeSlips = Number(((await db.execute(sql`SELECT COUNT(*)::int AS n FROM equipment_slips WHERE status IN ('sorti', 'attente_controle')`)).rows[0] as { n: number }).n);
 
   const categories = await db.select().from(schema.equipmentCategories).orderBy(asc(schema.equipmentCategories.position), asc(schema.equipmentCategories.id));
   const locations = await db.select().from(schema.equipmentLocations).orderBy(asc(schema.equipmentLocations.position));
@@ -118,25 +119,33 @@ export default async function MaterielPage({ searchParams }: { searchParams: Rec
         subtitle="Inventaire de Pixel Nomade : audiovisuel, informatique, mobilier."
         actions={
           <>
-            <Link className="btn-ghost" href="/materiel/sorties">Sorties de matériel</Link>
-            <a className="btn-ghost" href="/api/pdf/materiel">Export PDF</a>
-            <a className="btn-ghost" href="/api/materiel/export">Export Excel</a>
-            {write && <Link className="btn-ghost" href="/materiel?gerer=categories" scroll={false}><FolderTree size={16} /> Catégories</Link>}
-            {write && <Link className="btn-ghost" href="/materiel?gerer=emplacements" scroll={false}><MapPin size={16} /> Emplacements</Link>}
+            <Link className="btn-primary" href="/materiel/sorties">
+              <ArrowRightLeft size={16} /> Sorties de matériel
+              {activeSlips > 0 && <span className="rounded-full bg-gold px-1.5 py-0.5 text-[11px] font-bold leading-none text-navy-900">{activeSlips}</span>}
+            </Link>
             {write && <Link className="btn-gold" href="/materiel/nouveau"><Plus size={16} /> Ajouter</Link>}
           </>
         }
       />
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Stat label="Équipements" value={st.n} />
+        <Stat label="Équipements" value={st.n} icon={<Boxes size={18} />} />
         {prices && <Stat label="Valeur d'achat" value={fdj(st.valeur)} tone="gold" />}
-        <Stat label="Sorti" value={st.sorti} hint={retard ? `${retard} retour${retard > 1 ? "s" : ""} en retard` : "Aucun retard"} tone={retard ? "red" : "navy"} />
-        <Stat label="En panne" value={st.panne} tone={st.panne ? "red" : "navy"} />
-        <Stat label="Garanties < 30 j" value={st.garanties} />
+        <Stat label="Sorti" value={st.sorti} hint={retard ? `${retard} retour${retard > 1 ? "s" : ""} en retard` : "Aucun retard"} tone={retard ? "red" : "blue"} icon={<ArrowRightLeft size={18} />} />
+        <Stat label="En panne" value={st.panne} tone={st.panne ? "red" : "green"} icon={st.panne ? <AlertTriangle size={18} /> : <Wrench size={18} />} />
+        <Stat label="Garanties < 30 j" value={st.garanties} tone={st.garanties ? "gold" : "navy"} icon={<ShieldCheck size={18} />} />
       </div>
 
-      <form className="mb-4 flex flex-wrap gap-2">
-        <input name="q" defaultValue={q} placeholder="Recherche" className="input w-full sm:w-auto sm:min-w-48" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {write && <Link className="btn-violet btn-sm" href="/materiel?gerer=categories" scroll={false}><FolderTree size={15} /> Catégories</Link>}
+        {write && <Link className="btn-sky btn-sm" href="/materiel?gerer=emplacements" scroll={false}><MapPin size={15} /> Emplacements</Link>}
+        <Link className="btn-amber btn-sm" href={grouped ? "/materiel" : "/materiel?vue=groupe"}>{grouped ? <><LayoutList size={15} /> Vue liste</> : <><Boxes size={15} /> Grouper par catégorie</>}</Link>
+        <span className="flex-1" />
+        <a className="btn-rose btn-sm" href="/api/pdf/materiel"><FileText size={15} /> Export PDF</a>
+        <a className="btn-emerald btn-sm" href="/api/materiel/export"><FileSpreadsheet size={15} /> Export Excel</a>
+      </div>
+
+      <form className="card mb-4 flex flex-wrap gap-2 p-3">
+        <input name="q" defaultValue={q} placeholder="Rechercher : nom, réf., marque…" className="input w-full sm:w-auto sm:min-w-0 sm:flex-1" />
         <select name="cat" defaultValue={cat} className="input w-auto">
           <option value="">Toutes catégories</option>
           {roots.map((c) => (
@@ -159,8 +168,7 @@ export default async function MaterielPage({ searchParams }: { searchParams: Rec
           {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
         {grouped && <input type="hidden" name="vue" value="groupe" />}
-        <button className="btn-navy">Filtrer</button>
-        <Link className="btn-ghost" href={grouped ? "/materiel" : "/materiel?vue=groupe"}>{grouped ? "Vue liste" : "Grouper par catégorie"}</Link>
+        <button className="btn-primary"><Filter size={15} /> Filtrer</button>
       </form>
 
       <div className="card overflow-x-auto">

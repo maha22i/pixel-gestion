@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, FolderKanban, Package, FileText, Receipt, ScrollText, Wallet, TrendingDown,
   ShieldCheck, Settings, LogOut, Menu, X, UserCircle, CheckSquare, CalendarDays, BarChart3, Sun, Camera, ClipboardCheck,
-  QrCode, CalendarCheck, ChevronLeft, ChevronRight, Gauge, Briefcase, Landmark, Network, TreePalm, IdCard, Sparkles,
+  QrCode, CalendarCheck, ChevronLeft, ChevronRight, Gauge, Briefcase, Landmark, Network, TreePalm, IdCard, Sparkles, Link2,
 } from "lucide-react";
 
 type Group = "moi" | "pilotage" | "activite" | "finance" | "admin";
@@ -22,7 +22,7 @@ const ICONS = {
   devis: FileText, factures: Receipt, contrats: ScrollText, paiements: Wallet, depenses: TrendingDown,
   users: ShieldCheck, settings: Settings, profile: UserCircle,
   taches: CheckSquare, planning: CalendarDays, suivi: BarChart3, journee: Sun, materiel: Camera,
-  verification: ClipboardCheck, pointer: QrCode, presences: CalendarCheck, schema: Network, conges: TreePalm, rh: IdCard, aicha: Sparkles,
+  verification: ClipboardCheck, pointer: QrCode, presences: CalendarCheck, schema: Network, conges: TreePalm, rh: IdCard, aicha: Sparkles, liens: Link2,
 };
 
 export function Sidebar({

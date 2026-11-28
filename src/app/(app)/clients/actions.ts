@@ -27,11 +27,13 @@ function values(fd: FormData) {
 
 export async function createClient(fd: FormData) {
   await requirePerm("clients", "write");
+  const raw0 = String(fd.get("back") ?? "");
+  if (!String(fd.get("name") ?? "").trim()) redirect(`/clients?nouveau=1&e=nom${raw0.startsWith("/") && !raw0.startsWith("//") ? `&back=${encodeURIComponent(raw0)}` : ""}`);
   const [c] = await db.insert(schema.clients).values(values(fd)).returning({ id: schema.clients.id });
   revalidatePath("/clients");
   const raw = String(fd.get("back") ?? "");
   const back = raw.startsWith("/") && !raw.startsWith("//") ? raw : "";
-  redirect(back ? `${back}${back.includes("?") ? "&" : "?"}client=${c.id}` : `/clients/${c.id}`);
+  redirect(back ? `${back}${back.includes("?") ? "&" : "?"}client=${c.id}` : `/clients/${c.id}?ok=cree`);
 }
 
 export async function updateClient(id: number, fd: FormData) {
@@ -50,5 +52,5 @@ export async function deleteClient(id: number) {
   if (Number((res.rows[0] as any).n) > 0) redirect(`/clients/${id}?e=lie`);
   await db.delete(schema.clients).where(eq(schema.clients.id, id));
   revalidatePath("/clients");
-  redirect("/clients");
+  redirect("/clients?ok=supprime");
 }

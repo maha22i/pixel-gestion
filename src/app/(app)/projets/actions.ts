@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requirePerm } from "@/lib/auth";
+import { can, requirePerm } from "@/lib/auth";
 import { INTERNAL_STATUS, PRIORITY, PROJECT_STATUS, PROJECT_TYPES } from "@/lib/format";
 
 function values(fd: FormData) {
@@ -50,8 +50,24 @@ async function saveEvents(projectId: number, fd: FormData, type: string) {
 }
 
 export async function createProject(fd: FormData) {
-  await requirePerm("projets", "write");
+  const user = await requirePerm("projets", "write");
   const v = values(fd);
+  if (!String(fd.get("title") ?? "").trim()) redirect("/projets?nouveau=1&e=titre");
+  // Client créé depuis la fenêtre « Nouveau projet ».
+  const newClientName = String(fd.get("newClientName") ?? "").trim();
+  if (v.nature === "client" && newClientName && can(user, "clients", "write")) {
+    const [c] = await db.insert(schema.clients).values({
+      name: newClientName.slice(0, 200),
+      phone: String(fd.get("newClientPhone") ?? "").trim().slice(0, 40) || null,
+      type: v.type === "mariage" ? "particulier" : v.type === "public" ? "institution" : "entreprise",
+    }).returning({ id: schema.clients.id });
+    v.clientId = c.id;
+    revalidatePath("/clients");
+  }
+  if (v.nature === "client" && !v.clientId) redirect("/projets?nouveau=1&e=client");
+  // Un nouveau projet démarre « En cours » ; la personne qui le crée en est responsable.
+  if (!fd.get("status")) v.status = "en_cours";
+  v.ownerId = v.ownerId ?? user.id;
   const [p] = await db.insert(schema.projects).values(v).returning({ id: schema.projects.id });
   await saveEvents(p.id, fd, v.type);
   await saveMembers(p.id, fd);

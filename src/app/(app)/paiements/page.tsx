@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { sql } from "drizzle-orm";
-import { ArrowUpRight, FileText, HandCoins, Hourglass, Paperclip, Receipt, Wallet } from "lucide-react";
+import { ArrowUpRight, FileText, HandCoins, Hourglass, Paperclip, Receipt, Search, Wallet } from "lucide-react";
+import { AutoFilter, FilterPending } from "../projets/AutoFilter";
 import { db } from "@/db";
 import { requirePerm, can } from "@/lib/auth";
 import { invoicesFinance } from "@/lib/finance";
@@ -11,7 +12,7 @@ import { METHOD_COLOR } from "../depenses/colors";
 
 const PATH = "/paiements";
 
-export default async function PaymentsPage({ searchParams }: { searchParams: { m?: string; method?: string } }) {
+export default async function PaymentsPage({ searchParams }: { searchParams: { m?: string; method?: string; q?: string } }) {
   const user = await requirePerm("paiements");
   const seeInvoices = can(user, "factures");
   const payWrite = can(user, "paiements", "write");
@@ -26,7 +27,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: { m
     WHERE (${month} = 'tout' OR to_char(pa.date, 'YYYY-MM') = ${month})
     ORDER BY pa.date DESC, pa.id DESC`);
   const periodRows = res.rows as any[];
-  const rows = method ? periodRows.filter((r) => r.method === method) : periodRows;
+  const q = (searchParams.q ?? "").trim().toLowerCase();
+  const rows = periodRows
+    .filter((r) => !method || r.method === method)
+    .filter((r) => !q || `${r.client_name} ${r.invoice_number} ${r.receipt_number} ${r.reference ?? ""}`.toLowerCase().includes(q));
   const sum = (list: any[]) => list.reduce((s, r) => s + Number(r.amount), 0);
   const total = sum(rows);
   const n = rows.length;
@@ -117,9 +121,21 @@ export default async function PaymentsPage({ searchParams }: { searchParams: { m
             />
 
             <section className="card min-w-0 overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5 sm:px-6">
-                <h2 className="h-section">{method ? `${methodLabel} · ` : ""}{monthLabel(month)}</h2>
-                {n > 0 && <span className="text-sm text-navy-600/70">{n} paiement{n > 1 ? "s" : ""}</span>}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
+                <div>
+                  <h2 className="h-section">{method ? `${methodLabel} · ` : ""}{monthLabel(month)}</h2>
+                  {n > 0 && <span className="text-sm text-navy-600/70">{n} paiement{n > 1 ? "s" : ""}</span>}
+                </div>
+                <AutoFilter className="flex w-full items-center gap-2 sm:w-72">
+                  <input type="hidden" name="m" value={month} />
+                  {method && <input type="hidden" name="method" value={method} />}
+                  <label className="relative block w-full">
+                    <span className="sr-only">Rechercher un paiement</span>
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-600/50" />
+                    <input type="search" name="q" defaultValue={searchParams.q} placeholder="Client, facture, reçu, référence…" className="input h-9 pl-9 text-[13px]" />
+                  </label>
+                  <FilterPending />
+                </AutoFilter>
               </div>
               {n === 0 ? (
                 <Empty title={method ? `Aucun paiement par ${methodLabel} ${inMonth(month)}` : `Aucun paiement ${inMonth(month)}`}>

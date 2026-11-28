@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { asc, desc } from "drizzle-orm";
-import { BellRing, FilePen, FileSignature, Library, Plus, RefreshCw, Wallet } from "lucide-react";
+import { BellRing, CalendarRange, FilePen, FileSignature, Library, Plus, RefreshCw, Wallet } from "lucide-react";
 import { db, schema } from "@/db";
 import { requirePerm, can } from "@/lib/auth";
 import { dateFr, fdj } from "@/lib/format";
-import { PageHeader, Empty, Stat } from "@/components/ui";
+import { Avatar, PageHeader, Empty, Stat } from "@/components/ui";
+import { ListEmpty, Pager, ViewTabs, linker, pageOf, shortDate } from "@/components/listing";
 import { CONTRACT_STATUS, displayStatus, endingSoon, type ContractStatus } from "@/lib/contractModel";
 import { Status } from "./Status";
 import { ContractFilters } from "./ContractFilters";
@@ -17,7 +18,7 @@ function elapsed(start: string | null, end: string | null, today: string) {
   return Math.max(0, Math.min(100, Math.round(((t - a) / (b - a)) * 100)));
 }
 
-export default async function ContractsPage({ searchParams }: { searchParams: { q?: string; s?: string; client?: string } }) {
+export default async function ContractsPage({ searchParams }: { searchParams: { q?: string; s?: string; client?: string; page?: string } }) {
   const user = await requirePerm("contrats");
   const write = can(user, "contrats", "write");
   await ensureContractSeeds();
@@ -40,24 +41,21 @@ export default async function ContractsPage({ searchParams }: { searchParams: { 
   const active = withStatus.filter((c) => c.shown === "en_cours" || c.shown === "signe");
   const toSign = withStatus.filter((c) => c.shown === "brouillon" || c.shown === "envoye");
   const monthly = active.filter((c) => c.amountMode === "monthly").reduce((n, c) => n + c.monthlyAmount, 0);
-  const chip = (k: string) => {
-    const sp = new URLSearchParams();
-    if (searchParams.q) sp.set("q", searchParams.q);
-    if (client) sp.set("client", client);
-    if (k) sp.set("s", k);
-    const qs = sp.toString();
-    return `/contrats${qs ? `?${qs}` : ""}`;
-  };
+  const link = linker("/contrats", searchParams);
+  const SIZE = 40;
+  const page = pageOf(searchParams.page, filtered.length, SIZE);
+  const shown = filtered.slice((page - 1) * SIZE, page * SIZE);
+  const BAR: Record<string, string> = { brouillon: "bg-navy-200", envoye: "bg-sky-500", signe: "bg-navy", en_cours: "bg-emerald-500", termine: "bg-gold", resilie: "bg-red-400" };
 
   return (
     <>
       <PageHeader
         title="Contrats"
-        subtitle="Numérotation PN-CTR-AAAA-XXX, attribuée à l’enregistrement"
+        subtitle="Contrats clients, de la rédaction à la signature et au renouvellement."
         actions={write && (
           <>
-            <Link href="/contrats/modeles" className="btn-ghost"><Library size={16} /> Modèles</Link>
-            <Link href="/contrats/nouveau" className="btn-primary"><Plus size={16} /> Nouveau contrat</Link>
+            <Link href="/contrats/modeles" className="btn-violet"><Library size={16} /> Modèles</Link>
+            <Link href="/contrats/nouveau" className="btn-gold"><Plus size={16} /> Nouveau contrat</Link>
           </>
         )}
       />
@@ -103,55 +101,59 @@ export default async function ContractsPage({ searchParams }: { searchParams: { 
             </div>
           )}
 
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Link href={chip("")} className={!st ? "btn-primary btn-sm" : "btn-ghost btn-sm"}>Tous <span className="opacity-60">{scoped.length}</span></Link>
-            {(Object.entries(CONTRACT_STATUS) as [ContractStatus, string][]).map(([k, v]) => (
-              <Link key={k} href={chip(k)} className={st === k ? "btn-primary btn-sm" : "btn-ghost btn-sm"}>
-                {v} <span className="opacity-60">{counts[k]}</span>
-              </Link>
-            ))}
-          </div>
-          <div className="mb-4"><ContractFilters clients={clients} /></div>
+          <ViewTabs
+            tabs={[{ key: "", label: "Tous", n: scoped.length }, ...(Object.entries(CONTRACT_STATUS) as [ContractStatus, string][]).map(([k, v]) => ({ key: k, label: v, n: counts[k] }))]}
+            active={st}
+            hrefFor={(k) => link({ s: k, page: null })}
+          />
+          <div className="card mb-4 p-3"><ContractFilters clients={clients} /></div>
 
-          <div className="card overflow-x-auto">
-            {filtered.length === 0 ? (
-              <Empty title="Aucun contrat ne correspond">
-                <Link href="/contrats" className="link">Effacer les filtres</Link>
-              </Empty>
-            ) : (
-              <table className="table">
-                <thead><tr><th>N°</th><th>Client / intitulé</th><th>Période</th><th className="num">Montant</th><th>Statut</th></tr></thead>
-                <tbody>
-                  {filtered.map((c) => {
-                    const pct = c.shown === "en_cours" ? elapsed(c.startDate, c.endDate, today) : null;
-                    return (
-                      <tr key={c.id} className="clickable">
-                        <td><Link className="link row-hit whitespace-nowrap" href={`/contrats/${c.id}`}>{c.number}</Link></td>
-                        <td>
-                          <span className="font-bold">{c.clientName || "—"}</span>
-                          <div className="line-clamp-1 text-sm text-navy-600/70">{c.title.replaceAll("\n", " ") || c.templateName || "Contrat"}</div>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          {c.startDate || c.endDate ? <>{dateFr(c.startDate)} → {dateFr(c.endDate)}</> : <span className="text-navy-600/50">À définir</span>}
-                          {pct !== null && (
-                            <div className="mt-1 h-1 w-36 max-w-full overflow-hidden rounded-full bg-navy-50" title={`${pct} % écoulé`}>
-                              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
-                            </div>
-                          )}
-                          {endingSoon(c, today) && <div className="text-xs font-bold text-amber-700">Fin dans moins de 30 jours</div>}
-                        </td>
-                        <td className="num">
-                          <span className="font-bold">{fdj(c.totalAmount)}</span>
-                          {c.amountMode === "monthly" && c.monthlyAmount > 0 && <div className="text-xs text-navy-600/70">{fdj(c.monthlyAmount)} / mois</div>}
-                        </td>
-                        <td><Status s={c.shown} /></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
+          {shown.length === 0 ? (
+            <ListEmpty icon={<FileSignature size={22} />} title="Aucun contrat ne correspond">
+              <Link href="/contrats" className="link">Effacer les filtres</Link>
+            </ListEmpty>
+          ) : (
+            <ul className="card divide-y divide-navy-100 overflow-hidden">
+              {shown.map((c) => {
+                const pct = c.shown === "en_cours" ? elapsed(c.startDate, c.endDate, today) : null;
+                const soonEnd = endingSoon(c, today);
+                return (
+                  <li key={c.id} className={`group relative flex flex-wrap items-center gap-x-5 gap-y-2 py-3.5 pl-5 pr-4 transition-colors hover:bg-navy-50/50 ${soonEnd ? "bg-gold-50/40" : ""}`}>
+                    <span className={`absolute inset-y-0 left-0 w-1 ${BAR[c.shown] ?? "bg-navy-200"}`} aria-hidden />
+                    <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
+                      <Avatar name={c.clientName || "?"} color="#2C3E50" size={36} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link href={`/contrats/${c.id}`} className="truncate font-bold text-navy after:absolute after:inset-0 after:content-[''] group-hover:underline">{c.clientName || "Client à définir"}</Link>
+                          <Status s={c.shown} />
+                        </div>
+                        <p className="truncate text-sm text-navy-600/75">
+                          <span className="font-mono text-xs text-navy-600/60">{c.number ?? "Brouillon"}</span> · {c.title.replaceAll("\n", " ") || c.templateName || "Contrat"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="w-56 text-sm">
+                      {c.startDate || c.endDate ? (
+                        <p className="flex items-center gap-1.5 text-navy-700"><CalendarRange size={13} className="text-navy-600/50" /> {shortDate(c.startDate, today)} → {shortDate(c.endDate, today)}</p>
+                      ) : <p className="text-navy-600/50">Période à définir</p>}
+                      {pct !== null && (
+                        <span className="mt-1.5 flex items-center gap-2" title={`${pct} % écoulé`}>
+                          <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-navy-100"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></span>
+                          <span className="text-xs tabular-nums text-navy-600/60">{pct} %</span>
+                        </span>
+                      )}
+                      {soonEnd && <p className="mt-0.5 text-xs font-bold text-amber-800">Fin dans moins de 30 jours</p>}
+                    </div>
+                    <div className="ml-auto text-right">
+                      <p className="text-base font-bold tabular-nums text-navy">{fdj(c.totalAmount)}</p>
+                      {c.amountMode === "monthly" && c.monthlyAmount > 0 && <p className="text-xs text-navy-600/70">{fdj(c.monthlyAmount)} / mois</p>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Pager page={page} size={SIZE} total={filtered.length} hrefFor={(p) => link({ page: p > 1 ? p : null })} />
         </>
       )}
     </>

@@ -104,12 +104,12 @@ export async function saveSlip(fd: FormData) {
   const memberIds = ids(fd, "memberIds");
   const lines = parseLines(fd);
   const h = headerFrom(fd);
-  if (!h.responsibleUserId) redirect("/materiel/sorties/nouveau?err=resp");
-  if (!memberIds.length && !h.responsibleUserId) redirect("/materiel/sorties/nouveau?err=equipe");
-  if (!lines.length) redirect(id ? `/materiel/sorties/${id}?err=lignes` : "/materiel/sorties/nouveau?err=lignes");
+  if (!h.responsibleUserId) redirect("/materiel/sorties?nouveau=1&err=resp");
+  if (!memberIds.length && !h.responsibleUserId) redirect("/materiel/sorties?nouveau=1&err=equipe");
+  if (!lines.length) redirect(id ? `/materiel/sorties/${id}?err=lignes` : "/materiel/sorties?nouveau=1&err=lignes");
 
   const stockErr = await validateStock(lines, id ?? undefined);
-  if (stockErr) redirect((id ? `/materiel/sorties/${id}` : "/materiel/sorties/nouveau") + `?err=stock&msg=${encodeURIComponent(stockErr)}`);
+  if (stockErr) redirect((id ? `/materiel/sorties/${id}?` : "/materiel/sorties?nouveau=1&") + `err=stock&msg=${encodeURIComponent(stockErr)}`);
 
   if (id) {
     const [slip] = await db.select().from(schema.equipmentSlips).where(eq(schema.equipmentSlips.id, id));
@@ -394,7 +394,7 @@ export async function deleteSlip(id: number) {
   if (!slip || slip.status !== "brouillon") redirect("/materiel/sorties");
   await db.delete(schema.equipmentSlips).where(eq(schema.equipmentSlips.id, id));
   revalidatePath("/materiel/sorties");
-  redirect("/materiel/sorties");
+  redirect("/materiel/sorties?ok=supprime");
 }
 
 export async function warnOverlaps(equipmentId: number, outAt: string, expected: string, except?: number) {
